@@ -645,7 +645,7 @@ function radarToggle(btn){
   radarNote()}
 setInterval(()=>{if(radarOn&&radarLayers){radarLayers.forEach(l=>l.setParams({t:radarT()}));radarAt=Date.now();radarNote()}},3e5);
 (function addRadarChip(){const seg=document.getElementById('seg');if(!seg||!seg.children.length||!map){setTimeout(addRadarChip,500);return}
-  const b=document.createElement('button');b.type='button';b.className='chip radar-chip';b.setAttribute('aria-pressed','false');b.textContent='Live radar';b.addEventListener('click',()=>radarToggle(b));seg.appendChild(b);
+  const b=document.createElement('button');b.type='button';b.className='chip radar-chip';b.setAttribute('aria-pressed','false');b.textContent='Live radar';b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();radarToggle(b)});seg.appendChild(b);
   const n=document.createElement('p');n.id='radarnote';seg.parentNode.insertBefore(n,seg.nextSibling)})();
 let checking=false;
 async function checkNew(){if(checking||!META)return;checking=true;
