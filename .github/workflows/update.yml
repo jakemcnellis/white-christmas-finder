@@ -1,0 +1,101 @@
+name: Update forecasts
+
+# Rebuilds the snow data from the newest free NOAA runs (HRRR, RRFS, National Blend of Models)
+# and redeploys the site to the gh-pages branch. Runs every 10 minutes, so new model runs show
+# up soon after NOAA posts them. Radar is loaded live by each visitor's browser, so it needs no job.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-forecasts
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Still before the end of Christmas forecasts?
+        id: win
+        run: |
+          if [ "$(date -u +%s)" -gt "$(date -u -d 2026-12-26T12:00:00Z +%s)" ]; then echo "open=0" >> "$GITHUB_OUTPUT"; else echo "open=1" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-python@v5
+        if: steps.win.outputs.open == '1'
+        with:
+          python-version: '3.12'
+
+      - name: Install GRIB tools
+        if: steps.win.outputs.open == '1'
+        run: python -m pip install -q eccodes eccodeslib pyproj numpy
+
+      - name: Restore forecast state
+        if: steps.win.outputs.open == '1'
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: wc-state-${{ github.run_id }}
+          restore-keys: wc-state-
+
+      - name: Seed state on first run
+        if: steps.win.outputs.open == '1'
+        run: |
+          if [ ! -f state/site/data/co.json ]; then
+            mkdir -p state/site state/refresh
+            cp -r site/data state/site/data
+            cp -r seed/cache state/refresh/cache
+          fi
+
+      - name: Pull newest HRRR and RRFS
+        if: steps.win.outputs.open == '1'
+        run: cd /tmp && WC_BASE="$GITHUB_WORKSPACE/state" python -I "$GITHUB_WORKSPACE/pipeline/refresh.py" 2>&1 | tail -8
+
+      - name: Pull newest National Blend of Models
+        if: steps.win.outputs.open == '1'
+        run: cd /tmp && (WC_BASE="$GITHUB_WORKSPACE/state" python -I "$GITHUB_WORKSPACE/pipeline/nbm.py" 2>&1 | tail -4) || echo "blend refresh failed, keeping the last blend run"
+
+      - name: Save forecast state
+        if: steps.win.outputs.open == '1'
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: wc-state-${{ github.run_id }}
+
+      - name: Assemble the site
+        run: |
+          rm -rf public && mkdir public
+          cp -r site/. public/
+          if [ -f state/site/data/co.json ]; then
+            for f in co.json ak.json grid_meta.json; do cp "state/site/data/$f" public/data/; done
+          fi
+          touch public/.nojekyll
+          python -c "import json;[json.load(open('public/data/'+f)) for f in ('co.json','ak.json','hi.json','grid_meta.json')];print('data ok')"
+
+      - name: Skip the deploy if nothing changed
+        id: diff
+        run: |
+          new=$(cat public/data/co.json public/data/ak.json | sha256sum | cut -c1-16)
+          old=$(curl -s "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/gh-pages/data/co.json" | cat - <(curl -s "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/gh-pages/data/ak.json") | sha256sum | cut -c1-16)
+          if [ "$new" = "$old" ] && [ "${{ github.event_name }}" = "schedule" ]; then echo "deploy=0" >> "$GITHUB_OUTPUT"; else echo "deploy=1" >> "$GITHUB_OUTPUT"; fi
+          echo "new=$new old=$old"
+
+      - name: Deploy to GitHub Pages
+        if: steps.diff.outputs.deploy == '1'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./public
+          publish_branch: gh-pages
+          force_orphan: true
+          user_name: github-actions[bot]
+          user_email: 41898282+github-actions[bot]@users.noreply.github.com
+          commit_message: Forecast update
