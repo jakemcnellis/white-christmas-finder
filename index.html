@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>White Christmas Finder</title>
+<meta name="claude:search" content="A festive full-screen map of the United States with falling snow, showing the chance of a white Christmas and the chance of seeing snowflakes fall on Christmas Eve and Christmas Day. Tap any spot, from a city street to Alaska or the peaks of Hawaii, for a snow report, then scroll down to learn about the Christmas Eve storm, past Christmases and how the forecast works. Also called a white Christmas forecast, Christmas snow map or snow odds tracker.">
+<meta name="description" content="Tap anywhere in the US to see your chance of a white Christmas and of seeing flakes fall, from NOAA forecasts.">
+<link rel="artifact-thumbnail" href="thumb.png">
+<meta property="og:title" content="White Christmas Finder">
+<meta property="og:description" content="Tap anywhere in the US to see your chance of a white Christmas and of seeing flakes fall, from NOAA forecasts.">
+<meta property="og:image" content="https://jakemcnellis.github.io/white-christmas-finder/thumb.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6faf7,#0b2117);--ink:light-dark(#102a1d,#eef6f0);--soft:light-dark(#4d6b58,#a8c4b1);--card:light-dark(#ffffff,#133325);--line:light-dark(#d8e8de,#24503a);--night:#0b2a1c;--pine:#16613f;--berry:#c8202f;--gold:#f6c453;--frost:rgba(255,255,255,.92)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.08;margin:0}
+a{color:inherit}
+button{font-family:inherit}
+button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.stage{position:relative;height:100svh;min-height:540px;background:var(--night);color:#eef6f0;overflow:hidden}
+#map{position:absolute;inset:0;background:#06180f}
+.leaflet-container{background:#06180f;font:inherit}
+#flakes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:450}
+.lights{position:absolute;top:0;left:0;right:0;height:14px;z-index:600;pointer-events:none;background:radial-gradient(circle at 10px 8px,#d4313f 0 4px,transparent 5px) 0 0/80px 14px repeat-x,radial-gradient(circle at 30px 8px,#f6c453 0 4px,transparent 5px) 0 0/80px 14px repeat-x,radial-gradient(circle at 50px 8px,#2fb36d 0 4px,transparent 5px) 0 0/80px 14px repeat-x,radial-gradient(circle at 70px 8px,#5fb7ff 0 4px,transparent 5px) 0 0/80px 14px repeat-x;animation:twinkle 2.4s steps(2) infinite}
+@keyframes twinkle{50%{filter:brightness(1.7)}}
+.top{position:absolute;z-index:620;top:18px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.top>*{pointer-events:auto}
+.brand{background:var(--frost) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c8202f' stroke-opacity='.16' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M12 2l-2 2m2-2l2 2M12 22l-2-2m2 2l2-2M5 5.3l.4 2.6M19 18.7l-.4-2.6'/%3E%3C/svg%3E") no-repeat right -14px top -14px/110px;backdrop-filter:blur(8px);border:2px solid #fff;border-radius:22px;padding:10px 18px;max-width:520px;box-shadow:0 6px 24px rgba(0,0,0,.35);color:#102a1d}
+.brand h1{font-family:'Mountains of Christmas',Fredoka,serif;font-weight:700;font-size:clamp(30px,4.4vw,46px);color:#c8202f;line-height:1}
+.brand h1 span{color:#16613f}
+.brand p{margin:4px 0 0;color:#34503f;font-size:15px}
+.brand .stat{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:6px;font-size:14px;color:#34503f}
+.brand .stat b{color:#c8202f;font-size:17px}
+form.find{display:flex;gap:6px;position:relative;flex:1 1 280px;max-width:420px;background:var(--frost);border:2px solid #fff;border-radius:99px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+form.find input{flex:1;font:16px Nunito,sans-serif;min-height:42px;padding:8px 14px;border-radius:99px;border:0;background:transparent;color:#102a1d}
+form.find input::placeholder{color:#6b8574}
+form.find button{font:800 15px Nunito,sans-serif;min-height:42px;padding:0 18px;border-radius:99px;border:0;background:var(--berry);color:#fff;cursor:pointer}
+#sugg{position:absolute;top:54px;left:0;right:0;background:#fff;border:2px solid #d8e8de;border-radius:14px;z-index:900;list-style:none;margin:0;padding:4px;display:none;max-height:300px;overflow:auto}
+#sugg li button{all:unset;display:block;width:100%;padding:9px 12px;border-radius:10px;cursor:pointer;color:#102a1d;box-sizing:border-box}
+#sugg li button:hover,#sugg li button:focus{background:#e3f1e8}
+.bottom{position:absolute;z-index:620;left:0;right:0;bottom:0;padding:24px 12px 12px;background:linear-gradient(transparent,rgba(6,24,15,.94) 35%);pointer-events:none}
+.bottom>*{pointer-events:auto}
+.row{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+.row::-webkit-scrollbar{display:none}
+.chip{flex:none;font:800 14px Nunito,sans-serif;min-height:44px;padding:6px 14px;border-radius:99px;border:2px solid #fff;background:var(--frost);color:#16613f;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip svg{width:18px;height:18px}
+.chip[aria-pressed=true]{background:#c8202f;color:#fff;border-color:#fff;box-shadow:0 0 0 3px rgba(200,32,47,.35)}
+.chip.try{background:#16613f;border-color:#2f8a5d;color:#fff;min-height:38px;font-size:13px}
+.chip.try svg{width:14px;height:14px}
+.chip.lbl{cursor:default;background:transparent;border-color:transparent;padding-inline:2px;color:#e8f3ec}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:3px 12px;color:#e8f3ec;font-size:13px;margin:4px 0 6px}
+.legend .k{display:flex;align-items:center;gap:5px}
+.legend .k i{width:16px;height:11px;border-radius:3px;display:inline-block;border:1px solid #2f6a4b}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:4px}
+.scrollhint{display:inline-flex;align-items:center;gap:6px;color:#fff;font-weight:800;font-size:14px;text-decoration:none;background:var(--berry);border-radius:99px;padding:8px 16px;min-height:42px}
+#card{position:absolute;z-index:700;right:12px;top:150px;width:min(380px,calc(100% - 24px));max-height:calc(100% - 300px);overflow:auto;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c8202f' stroke-opacity='.16' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M12 2l-2 2m2-2l2 2M12 22l-2-2m2 2l2-2M5 5.3l.4 2.6M19 18.7l-.4-2.6'/%3E%3C/svg%3E") no-repeat right -20px bottom -20px/150px;border:2px solid #fff;border-radius:22px;padding:16px 18px;color:#102a1d;box-shadow:0 10px 40px rgba(0,0,0,.45);display:none}
+#card.on{display:block}
+#card .x{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:99px;border:0;background:#e3f1e8;color:#16613f;font-size:22px;cursor:pointer}
+#card h3{font-size:22px;padding-right:40px;color:#16613f}
+#card .where{color:#5f7a69;font-size:13px;margin:2px 0 8px}
+.dials{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:6px 0}
+.dial{background:#eef6f1;border:2px solid #d8e8de;border-radius:18px;padding:10px 12px;text-align:center}
+.dial b{display:block;font-family:Fredoka,sans-serif;font-size:42px;line-height:1.05;color:#16613f}
+.dial.red{background:#fdf0f1;border-color:#f6d3d7}.dial.red b{color:#c8202f}
+.dial span{display:block;font-size:13px;color:#4d6b58;font-weight:700}
+.dial em{display:block;font-style:normal;font-weight:800;font-size:14px;margin-top:2px}
+.dial svg{width:100%;height:10px;display:block;margin-top:6px}
+.note{font-size:13px;color:#4d6b58;margin:4px 0}
+details.more summary{cursor:pointer;font-weight:800;min-height:40px;display:flex;align-items:center;color:#c8202f}
+dl.rows{margin:0;display:grid;gap:8px}
+dl.rows div{border-top:1px solid #d8e8de;padding-top:7px}
+dl.rows dt{font-size:13px;color:#4d6b58}
+dl.rows dd{margin:0;font-weight:700}
+dl.rows small{display:block;font-weight:400;color:#5f7a69;font-size:13px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acts a,.acts button{display:inline-flex;align-items:center;min-height:42px;border-radius:99px;padding:6px 14px;font:800 14px Nunito,sans-serif;text-decoration:none;cursor:pointer;border:0}
+.acts a{background:#16613f;color:#fff}
+.acts button{background:var(--berry);color:#fff}
+.leaflet-control-zoom a{background:#fff!important;color:#16613f!important;border-color:#d8e8de!important}
+.pin{background:none;border:0}
+.leaflet-bottom.leaflet-right{bottom:190px}
+.leaflet-tooltip{font:13px Nunito,sans-serif}
+.load{position:absolute;z-index:640;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--frost);color:#16613f;border:2px solid #fff;border-radius:14px;padding:10px 16px;font-weight:700;text-align:center}
+section{padding:46px 0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+section h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:10px}
+section p{max-width:70ch}
+.dig{background:var(--berry);color:#fff;padding:28px 0}
+.dig h2{font-family:'Mountains of Christmas',Fredoka,serif;font-weight:700;font-size:clamp(34px,4.4vw,50px)}
+.dig p{color:#ffe4e7;margin:6px 0 0}
+.storm{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;align-items:start}
+.storm svg{width:100%;height:auto;border-radius:18px;background:#0f3322}
+.temps{display:flex;gap:10px;margin:14px 0;flex-wrap:wrap}
+.temps div{flex:1 1 150px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.temps b{display:block;font-family:Fredoka,sans-serif;font-size:36px;line-height:1.1}
+.temps .warm b{color:var(--berry)}.temps .cold b{color:#3d7fd1}
+.temps small{color:var(--soft)}
+.steps{display:grid;gap:10px;margin:14px 0 0;padding:0;list-style:none;counter-reset:s}
+.steps li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px 12px 52px;position:relative}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:12px;top:12px;width:28px;height:28px;border-radius:99px;background:var(--pine);color:#fff;font:600 15px/28px Fredoka,sans-serif;text-align:center}
+.steps b{font-family:Fredoka,sans-serif;font-weight:600}
+.twocol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:14px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.box h3{font-size:20px;margin-bottom:6px}
+.bars{display:grid;gap:8px;margin-top:10px}
+.bar{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px}
+.bar .t{background:var(--line);border-radius:99px;height:14px}
+.bar i{display:block;height:14px;border-radius:99px;background:linear-gradient(90deg,#2f8a5d,#16613f)}
+.band{background:var(--pine);color:#fff}
+.band p{color:#e4f3ec}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:16px}
+.how div{background:rgba(255,255,255,.09);border-radius:14px;padding:12px 14px}
+.how b{display:block;font-family:Fredoka,sans-serif;font-weight:600;font-size:18px}
+.how small{display:block;color:#d4ece0;margin-top:4px;font-size:14px}
+details.climate{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 16px;max-width:900px}
+details.climate summary{cursor:pointer;font-family:Fredoka,sans-serif;font-size:22px;padding:10px 0;min-height:44px}
+details.climate li{margin:6px 0;max-width:70ch}
+.hint{color:var(--soft);font-size:13px}
+footer{background:var(--night);color:#a8c4b1;font-size:14px;padding:26px 0 40px}
+footer p{max-width:80ch}
+#jet{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:440}
+.clbl{background:none;border:0;color:#fff;font:800 12px Nunito,sans-serif;text-shadow:0 0 3px #06180f,0 0 6px #06180f;white-space:nowrap}
+.santa{background:none;border:0}
+#santabox{position:absolute;z-index:680;left:12px;top:150px;width:min(330px,calc(100% - 24px));background:rgba(255,255,255,.95);border:2px solid #fff;border-radius:22px;padding:12px 16px;color:#102a1d;box-shadow:0 10px 40px rgba(0,0,0,.4);display:none}
+#santabox.on{display:block}
+#santabox h3{font-size:20px;color:#c8202f}
+#santabox .big{font-family:Fredoka,sans-serif;font-size:30px;color:#16613f;line-height:1.1}
+#santabox p{margin:4px 0;font-size:14px}
+#santabox .hint{color:#5f7a69}
+#santabox button{min-height:40px;border-radius:99px;border:0;background:#16613f;color:#fff;font:800 14px Nunito,sans-serif;padding:6px 14px;cursor:pointer;margin-top:6px}
+.chip.santa-chip{background:#16613f;color:#fff}
+.chip.radar-chip{background:#1d4f8f;color:#fff;border-color:#fff}.chip.radar-chip[aria-pressed=true]{background:#fff;color:#1d4f8f;box-shadow:0 0 0 3px rgba(255,255,255,.5)}
+#radarnote{font-size:12px;color:#e8f3ec;margin:2px 0 0}
+.chip.santa-chip[aria-pressed=true]{background:#fff;color:#c8202f;box-shadow:0 0 0 3px rgba(255,255,255,.5)}
+@media(max-width:820px){#santabox{top:auto;bottom:200px}}
+@media(max-width:820px){
+ .storm{grid-template-columns:minmax(0,1fr)}
+ #card{top:auto;bottom:8px;right:8px;left:8px;width:auto;max-height:70%;border-radius:20px}
+ .brand{padding:8px 12px}.brand p{display:none}
+ .top{top:16px}
+}
+@media(prefers-reduced-motion:reduce){.lights{animation:none}}
+/* polish round */
+.mlist{list-style:none;margin:6px 0;padding:8px 12px;background:#fdf0f1;border-radius:14px;font-size:13.5px;display:grid;gap:3px}
+.mlist b{color:#c8202f}
+.note.wet{color:#8a1d28;font-weight:700}
+.top{top:22px;left:12px;right:12px;gap:8px;align-items:stretch}
+.brand{position:relative;padding:10px 56px 10px 16px;max-width:560px;flex:1 1 360px}
+.brand h1{font-size:clamp(26px,3.6vw,40px)}
+.brand .stat{margin-top:4px;gap:0 14px;font-size:13px}.brand .stat b{font-size:15px}
+.snowbtn{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:99px;border:2px solid #d8e8de;background:#fff;color:#16613f;display:grid;place-items:center;cursor:pointer}
+.snowbtn[aria-pressed=false]{color:#9fb5a7;background:#eef3f0}
+form.find{align-self:flex-start;max-width:440px}
+.bottom{left:10px;right:10px;bottom:10px;padding:10px 12px 8px;border-radius:22px;background:rgba(6,24,15,.86);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.bottom .row{gap:6px}
+.bottom .chip{min-height:40px;padding:5px 12px;font-size:13.5px}
+.lgrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 0}
+.model{display:inline-flex;background:rgba(255,255,255,.12);border-radius:99px;padding:3px;flex:none}
+.model button{min-height:34px;min-width:52px;border:0;border-radius:99px;background:transparent;color:#e8f3ec;font:800 13px Nunito,sans-serif;cursor:pointer;padding:0 12px}
+.model button[aria-pressed=true]{background:#fff;color:#16613f}
+.model button:disabled{opacity:.4;cursor:default}
+.legend{flex:1 1 260px;margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center}
+.legend .lt{font-weight:800;font-size:13px;color:#fff;grid-column:1/-1}
+.legend .gb{height:10px;border-radius:99px;grid-column:1/-1;border:1px solid rgba(255,255,255,.35)}
+.legend .ticks{grid-column:1/-1;display:flex;justify-content:space-between;font-size:11.5px;color:#cfe3d6}
+.legend .src{grid-column:1/-1;font-size:11.5px;color:#a8c4b1}
+.chip.try{min-height:34px;padding:4px 11px;font-size:12.5px}
+.chip.sci{background:#c8202f;border-color:#c8202f;color:#fff;min-height:34px;padding:4px 12px;font-size:12.5px;text-decoration:none}
+.leaflet-top.leaflet-left{top:var(--hdr,120px)}
+.leaflet-bottom.leaflet-right{bottom:var(--btm,200px)}
+.leaflet-image-layer{image-rendering:auto}
+#card{top:var(--hdr,150px);max-height:calc(100% - var(--hdr,150px) - var(--btm,200px) - 12px)}
+#santabox{top:var(--hdr,150px)}
+@media(max-width:820px){
+ .top{top:20px;left:8px;right:8px}
+ .brand{flex-basis:100%;padding:8px 52px 8px 12px}.brand h1{font-size:26px}
+ .brand .stat{font-size:12px}.brand .stat b{font-size:13px}
+ form.find{flex-basis:100%;max-width:none}
+ form.find input{min-height:40px}form.find button{min-height:40px}
+ .bottom{left:6px;right:6px;bottom:6px;padding:8px 10px 6px;border-radius:18px}
+ .legend .src{display:none}
+ #card{top:auto;bottom:6px;left:6px;right:6px;width:auto;max-height:72%}
+ #santabox{top:auto;bottom:calc(var(--btm,200px) + 8px);left:8px;right:8px;width:auto}
+}
+.nears{display:grid;gap:8px;margin:10px 0}
+.near{display:flex;gap:10px;align-items:center;text-align:left;width:100%;min-height:52px;padding:8px 12px;border:2px solid #cfe3d6;border-radius:14px;background:#fff;color:#102a1d;cursor:pointer}
+.near:hover{background:#eef6f1}.near svg{width:24px;height:24px;flex:none;color:#16613f}.near b{display:block;font-size:15px;line-height:1.25}.near small{display:block;font-size:12.5px;color:#4d6b58;line-height:1.3}
+.note.split{color:#102a1d}
+.warn{border:2px solid var(--berry);border-radius:14px;padding:12px 16px;margin-top:14px;background:var(--card)}.warn p{margin:4px 0 0}
+#card .hint,#card small{color:#4d6b58}
+@media(max-width:820px){#santabox{background:#fff;padding:8px 14px 10px}#santabox .hint{display:none}#santabox h3{font-size:14px}#santabox .big{font-size:20px}#santabox p{font-size:13px;margin:2px 0}#santabox button{min-height:40px;margin-top:4px}}
+.brand .stat .old{color:#8a1d28;font-weight:700}
+@media(max-width:820px){.santa-on #find,.santa-on .lgrow,.santa-on #try{display:none}.santa-on .stops li:nth-child(3){display:none}}
+.stops{list-style:none;margin:6px 0;padding:0;font-size:14px}.stops li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid #d8e8de}
+@media(pointer:coarse){.leaflet-control-zoom{display:none}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div id="map" role="application" aria-label="Map of white Christmas and snowflake chances. Tap a spot for its snow report."></div>
+  <canvas id="jet" aria-hidden="true"></canvas>
+  <canvas id="flakes" aria-hidden="true"></canvas>
+  <div id="santabox"></div>
+  <div class="lights" aria-hidden="true"></div>
+  <div class="top" id="hdr">
+    <div class="brand">
+      <button type="button" id="snowbtn" class="snowbtn" aria-pressed="true" aria-label="Falling snow" title="Falling snow on or off"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M12 2l-2 2m2-2l2 2M12 22l-2-2m2 2l2-2"/></svg></button>
+      <h1>White Christmas <span>Finder</span></h1>
+      <div class="stat"><span><b id="fShare">…</b> of the lower 48 likely white</span><span><b id="fFlk">…</b> of the Northeast with flakes in 2 of 3 models</span><span id="asof"></span></div>
+    </div>
+    <form class="find" id="find" autocomplete="off">
+      <input id="q" type="search" placeholder="Town, zip code, peak, or 44.98, -93.27" aria-label="Find a town, zip code, peak, or latitude and longitude">
+      <button type="submit">Go</button>
+      <ul id="sugg"></ul>
+    </form>
+  </div>
+  <div class="load" id="loadmsg">Warming up the sleigh…<br><span id="loadpct" class="hint"></span></div>
+  <aside id="card" aria-live="polite"></aside>
+  <div class="bottom" id="btm">
+    <div class="row" id="seg" role="group" aria-label="Map layer"></div>
+    <div class="lgrow"><div class="model" id="model" role="group" aria-label="Forecast model"><button type="button" data-m="agree" aria-pressed="false">All 3</button><button type="button" data-m="nbm" aria-pressed="true">Blend</button><button type="button" data-m="hrrr" aria-pressed="false">HRRR</button><button type="button" data-m="rrfs" aria-pressed="false">RRFS</button></div><div class="legend" id="legend"></div></div>
+    <div class="row" id="try" aria-label="Try a spot"></div>
+  </div>
+</div>
+
+<div class="dig" id="learn"><div class="wrap"><h2>Unwrap the science</h2><p>Every snowflake on the map comes from real NOAA forecasts. Here's what's going on behind them.</p></div></div>
+
+<section>
+  <div class="wrap storm">
+    <div>
+      <h2>Christmas Eve's wild storm, in plain words</h2>
+      <p>On Christmas Eve afternoon much of the East felt like spring, with 60s, thunder and flood watches. By Christmas morning some of those same towns can be in the 20s with snow showers. That flip is the storm's backside.</p>
+      <div class="temps">
+        <div class="warm"><b>66°F</b><small>Scranton, PA high on Christmas Eve, with showers (NWS)</small></div>
+        <div class="cold"><b>28°F</b><small>Scranton low tonight, with snow mixing in after 1 AM and 1 to 2 inches possible (NWS)</small></div>
+      </div>
+      <ol class="steps">
+        <li><b>A strong storm spins up north.</b> Its center was over northern Ontario, at about 975 millibars, at 1 PM ET (HRRR). Like all storms up here, it spins counterclockwise.</li>
+        <li><b>The front side is warm.</b> South winds ahead of it pulled mild, wet air up the East Coast. That's today's rain, thunder and flood watches from New York City into Pennsylvania.</li>
+        <li><b>The backside is cold.</b> As the cold front sweeps east tonight, winds swing to the west and northwest and Canadian air pours in behind it. Rain that is still falling turns to snow. That's backside snow.</li>
+        <li><b>The Great Lakes add more.</b> The lakes haven't frozen, so cold air crossing them soaks up moisture and drops it in narrow lake-effect bands. Buffalo is the bullseye: the NWS expects 3 to 7 inches tonight and another 12 to 18 on Christmas Day.</li>
+        <li><b>The coast gets a last-minute surprise.</b> Along the coast the cold air arrives just as the rain is ending. The newest HRRR shows flakes falling in about 85% of New Jersey towns, and NOAA's new RRFS model in about 77%, mostly for an hour or two starting between 5 and 9 AM Christmas morning. Philadelphia and Delaware are in on it too. With temperatures between 32 and 39°F, those flakes will likely be wet and melt as they land, so look up rather than down. The NWS now has rain and snow mixing at Seaside Heights around 7 to 9 AM, but still only rain for New York City, so it's a close call.</li>
+      </ol>
+      <p class="hint">From the blend, HRRR and RRFS runs named on the map, and NWS point forecasts for Scranton, PA, Central Park, NY, Seaside Heights, NJ and Buffalo, NY, issued between 1:07 and 3:58 PM ET Dec 24.</p>
+      <div class="warn" role="note"><b>Before you chase snow</b><p>As of 4 PM ET on Dec 24, a <b>Lake Effect Snow Warning</b> covers Buffalo and Erie, Genesee and Wyoming counties, NY from 7 PM tonight to 7 AM Saturday, with gusts near 50 mph and very poor visibility. <b>Flood Watches</b> cover much of New Jersey, the New York City area and northeast Pennsylvania tonight. Check <a href="https://www.weather.gov/">weather.gov</a> for current alerts before you drive.</p></div>
+    </div>
+    <svg viewBox="0 0 520 400" role="img" aria-label="Diagram: a low over northern Ontario with warm air flowing up the East Coast ahead of a cold front, and cold air behind the front turning rain to snow and crossing the Great Lakes.">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#bfe0ff"/></marker><marker id="aw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f2a65a"/></marker></defs>
+      <path d="M30 340 Q60 240 110 200 Q170 160 250 180 Q330 150 400 170 Q470 185 505 240 L505 400 L30 400Z" fill="#1c4a33"/>
+      <g fill="#2a62a8"><path d="M200 178 q30 -14 70 -6 q-10 14 -40 16 q-20 2 -30 -10z"/><path d="M252 210 q8 30 0 60 q-10 -6 -12 -30 q0 -20 12 -30z"/><path d="M292 200 q24 4 30 30 q-14 6 -26 -6 q-8 -10 -4 -24z"/><path d="M330 258 q30 -12 60 -14 q-20 14 -60 14z"/><path d="M372 228 q30 -8 52 -8 q-14 10 -52 8z"/></g>
+      <path d="M330 90 Q350 190 330 260 Q315 320 270 390" stroke="#5fb7ff" stroke-width="5" fill="none"/>
+      <g fill="#5fb7ff"><path d="M338 140 l14 6 l-12 10z"/><path d="M340 200 l14 2 l-10 12z"/><path d="M328 268 l13 6 l-12 9z"/><path d="M300 330 l13 8 l-14 6z"/></g>
+      <circle cx="300" cy="70" r="26" fill="#d4313f"/><text x="300" y="78" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="24" fill="#fff">L</text>
+      <path d="M342 62 A48 48 0 1 0 306 118" stroke="#bfe0ff" stroke-width="3" fill="none" marker-end="url(#ah)"/>
+      <path d="M130 150 L230 185" stroke="#bfe0ff" stroke-width="4" marker-end="url(#ah)"/>
+      <path d="M250 240 L320 265" stroke="#bfe0ff" stroke-width="4" marker-end="url(#ah)"/>
+      <path d="M440 380 Q470 300 410 190" stroke="#f2a65a" stroke-width="4" fill="none" marker-end="url(#aw)"/>
+      <g fill="#fff"><circle cx="360" cy="245" r="2.5"/><circle cx="372" cy="236" r="2"/><circle cx="384" cy="250" r="2.5"/><circle cx="350" cy="230" r="2"/><circle cx="396" cy="238" r="2"/><circle cx="300" cy="245" r="2"/><circle cx="288" cy="262" r="2.5"/></g>
+      <g font-family="Nunito,sans-serif" font-size="13" fill="#dce8f7">
+        <text x="333" y="58">storm center, ~975 mb</text>
+        <text x="96" y="140">cold air behind the front</text>
+        <text x="352" y="290">backside and lake snow</text>
+        <text x="420" y="396" text-anchor="end" fill="#f2a65a">warm, wet air: Christmas Eve rain</text>
+        <text x="200" y="372" fill="#5fb7ff">cold front</text>
+        <text x="150" y="214" fill="#9fc4f0">Superior</text>
+        <text x="226" y="300" fill="#9fc4f0">Michigan</text>
+        <text x="326" y="250" fill="#9fc4f0" font-size="11">Erie</text>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <h2>White Christmas or just flakes?</h2>
+    <div class="twocol">
+      <div class="box"><h3>A white Christmas</h3><p>NOAA counts a Christmas as white when at least <b>1 inch of snow is on the ground</b> on Christmas morning. Snow that fell last week counts. Snow that starts at noon on Christmas Day doesn't.</p></div>
+      <div class="box"><h3>Seeing flakes fall</h3><p>You can watch snow fall without getting a white Christmas, and that's the bit of magic many towns in Pennsylvania, upstate New York and Vermont can hope for tonight. On the map, "All 3" counts how many models show flakes. The blend counts when it gives at least a 30% chance of a tenth of an inch in some 6-hour stretch. HRRR and RRFS count if they show any snow falling at all.</p></div>
+      <div class="box"><h3>What's the jet stream?</h3><p>About 6 miles up, roughly where airliners cruise, there is a fast river of wind that snakes around the world from west to east. It forms where cold polar air meets warmer air to the south. Tonight NOAA's GFS model has it blowing up to about <b id="jetmax">220</b> mph over Quebec. Storms ride along it, and so, on this page, does Santa. Tap <b>Santa tracker</b> on the map to see the wind he has to fly through.</p></div>
+      <div class="box"><h3>How often is it white?</h3><p>Share of Christmas mornings with 1 inch or more on the ground, 1991–2020:</p><div class="bars" id="histbars"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>How the map works</h2>
+    <p>Everything is public NOAA data, pulled and drawn on Christmas Eve afternoon. It's a fun experiment, not an official forecast.</p>
+    <div class="how" id="how"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <details class="climate">
+      <summary>Why white Christmases are changing</summary>
+      <p>If your town was white every Christmas when you were little and isn't now, you're not imagining it, and it's okay to feel a little wistful. Here is what the long records say, calmly and with sources.</p>
+      <ul>
+        <li>Across the lower 48, total snowfall has gone down at most long-running weather stations since widespread records began in 1930. In the EPA's analysis, 57% of stations showed a decline.</li>
+        <li>The bigger change is what falls. Nearly 80% of stations in the lower 48 now get a smaller share of their winter precipitation as snow and more as rain, because winters are warmer.</li>
+        <li>Snow cover doesn't stick around as long either. From 1982 to 2023, the snowpack season got shorter at 80% of the sites EPA tracks, by about 15 days on average.</li>
+        <li>Any single year still swings a lot. This December a strong El Niño is part of why so much of the country is green, and next year could be very different.</li>
+        <li>The odds in this page's history come from 1991 to 2020, so they already reflect a warmer climate than your grandparents knew.</li>
+      </ul>
+      <p>Snow lovers can help in small ways that add up: report what you see to your local weather office, join community snow measuring, and talk about it with family. The kids building snowmen today are the ones who'll keep the records going.</p>
+      <p class="hint">Sources: <a href="https://19january2021snapshot.epa.gov/climate-indicators/climate-change-indicators-snowfall_.html">EPA Climate Change Indicators: Snowfall</a> (Kunkel and others, 2009; NOAA), <a href="https://www.epa.gov/newsreleases/epa-releases-updated-climate-indicators-report-showing-how-climate-change-impacting">EPA climate indicators update on snowpack</a>, <a href="https://www.usatoday.com/story/graphics/2026/12/23/white-or-green-christmas-see-snow-forecast-map/93332454007/">USA Today, Dec 23, 2026</a> on El Niño and this year's outlook.</p>
+    </details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p><b style="color:#fff">Experimental and just for fun.</b> This is not an official forecast. If you're traveling, check your local National Weather Service forecast at <a href="https://www.weather.gov/">weather.gov</a>, or tap a spot and use its NWS link.</p>
+    <p>Data: NOAA National Blend of Models (NBM) and High-Resolution Rapid Refresh (HRRR, HRRR-Alaska), from NOAA's open data on AWS; NOAA NCEI 1991–2020 U.S. Climate Normals; NWS point forecasts for the storm explainer; jet stream winds from NOAA's GFS model; RRFS from NOAA's open data on AWS; place names from GeoNames (CC BY 4.0); zip code centers from the us-zips project (U.S. Census ZCTAs, MIT license); Hawaii terrain from Copernicus DEM GLO-90 (© DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA); state lines from the us-atlas project (U.S. Census Bureau boundaries). Built with Claude.</p>
+    <p id="built"></p>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let LINES,META,GR={},ST=[],PL=[],layer='pw',map,ovl=[],stLayer,pin,bordersLayer,lastReport='';
+const ICON={
+ flake:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M12 2l-2 2m2-2l2 2M12 22l-2-2m2 2l2-2"/></svg>',
+ tree:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l4 6h-2l4 6h-3l4 6H5l4-6H6l4-6H8z"/><rect x="11" y="20" width="2" height="3"/></svg>',
+ fall:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="5" r="1.8"/><circle cx="15" cy="4" r="1.5"/><circle cx="10" cy="11" r="1.8"/><circle cx="19" cy="10" r="1.6"/><circle cx="5" cy="17" r="1.6"/><circle cx="14" cy="18" r="1.9"/></svg>',
+ now:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 18c4-4 8-4 10-2s6 2 10-2v8H2z"/></svg>',
+ gift:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="9" width="18" height="12" rx="1"/><rect x="2" y="6" width="20" height="4" rx="1"/><path d="M12 6c-2-4-6-4-6-1s4 1 6 1c2 0 6 2 6-1s-4-3-6 1z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+ book:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h7v16H5a1 1 0 01-1-1zM13 4h7v15a1 1 0 01-1 1h-6z"/></svg>'};
+const LAYERS=[{id:'pw',name:'White Christmas',ic:'tree'},{id:'fl',name:'Flakes falling',ic:'fall'},{id:'ne',name:'Christmas Eve snow',ic:'flake'},{id:'cd',name:'Christmas Day snow',ic:'gift'},{id:'now',name:'Snow on the ground now',ic:'now'},{id:'hist',name:'Past Christmases',ic:'book'}];
+const TRY=[['Minneapolis','MN',44.98,-93.27],['Buffalo','NY',42.89,-78.88],['Scranton','PA',41.41,-75.66],['Burlington','VT',44.48,-73.21],['Lake Tahoe','CA',39.0968,-120.0324],['North Pole','AK',64.7511,-147.3494],['Mauna Kea summit','HI',19.8207,-155.4681],['New York City','NY',40.78,-73.97]];
+const PCOL=[[5,'#3f7a58'],[20,'#79a88b'],[35,'#a9c9b5'],[50,'#d3e6da'],[70,'#eef6f1'],[90,'#ffffff']];
+const FCOL=[[5,'#7a1f2b'],[20,'#a8283a'],[35,'#d4313f'],[50,'#ef6f7c'],[70,'#f9b3ba'],[90,'#ffe3e6']];
+const DCOL=[[0.5,'#3f7a58'],[1,'#79a88b'],[3,'#a9c9b5'],[6,'#d3e6da'],[12,'#eef6f1'],[24,'#ffffff']];
+const NCOL=[[0.1,'#3f7a58'],[0.5,'#79a88b'],[1,'#a9c9b5'],[3,'#d3e6da'],[6,'#eef6f1'],[12,'#ffffff']];
+const LAND=[20,66,42];
+const HCOL=[[1,'#7a1f2b'],[2,'#a8283a'],[3,'#d4313f'],[5,'#ef6f7c'],[8,'#f9b3ba'],[12,'#ffe3e6']];
+const ACOL=[[1,'#b3283a'],[2,'#f07c88'],[3,'#ffffff']];
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function colorFor(scale,v){let c=null;for(const [t,h] of scale)if(v>=t)c=h;return c?hex(c):null}
+function rle(buf,off,len,n){const a=new Uint8Array(n),b=new Uint8Array(buf,off,len);let p=0;for(let i=0;i<len;i+=3){const v=b[i],c=b[i+1]|(b[i+2]<<8);a.fill(v,p,p+c);p+=c}return a}
+async function getJSON(url,label){
+  const res=await fetch(url);if(!res.body||!res.body.getReader)return res.json();
+  const rd=res.body.getReader();const parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(label)$('loadpct').textContent=label+' '+(got/1048576).toFixed(1)+' MB'}
+  const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
+  return JSON.parse(new TextDecoder().decode(all))}
+async function loadBin(r,label){
+  const js=await getJSON('data/'+r+'.json?v='+encodeURIComponent(META.runs.built),label);const m=META[r];const n=m.nx*m.ny;const g={m};
+  for(const k of Object.keys(m.fields)){const bin=atob(js[k]);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);g[k]=rle(u.buffer,0,u.length,n)}
+  g.fl=new Uint8Array(n);
+  if(r==='hi'){g.snt=new Uint8Array(n);g.snd=new Uint8Array(n);for(let q=0;q<n;q++){const e=g.el[q];const ok=e!==255&&e>0;g.snt[q]=ok&&e>=g.slt[q]?g.ppt[q]:0;g.snd[q]=ok&&e>=g.sld[q]?g.ppd[q]:0;g.fl[q]=Math.max(g.snt[q],g.snd[q])}}
+  else{g.hf=new Uint8Array(n);for(let q=0;q<n;q++){const a=g.fe[q],b=g.pc[q];g.fl[q]=(a===255&&b===255)?255:Math.max(a===255?0:a,b===255?0:b);const e=g.he[q],h=g.hd[q];g.hf[q]=(e===255&&h===255)?255:Math.min(254,(e===255?0:e)+(h===255?0:h))}
+  if(g.hhe){g.hh=new Uint8Array(n);g.rh=new Uint8Array(n);g.ag=new Uint8Array(n);for(let q=0;q<n;q++){g.hh[q]=g.hhe[q]+g.hhd[q];g.rh[q]=g.rhe[q]+g.rhd[q];g.ag[q]=g.pw[q]===255?255:(g.fl[q]>=30?1:0)+(g.hh[q]>0?1:0)+(g.rh[q]>0?1:0)}}}
+  return g}
+const inR=(r,lat,lon)=>{const m=META[r];return lon>=m.lon0-m.res/2&&lon<=m.lon0+m.res*(m.nx-0.5)&&lat<=m.lat0+m.res/2&&lat>=m.lat0-m.res*(m.ny-0.5)};
+function regionAt(lat,lon){if(lat>18.6&&lat<22.6&&lon>-160.6&&lon<-154.5)return'hi';if(lat>51&&lon<-129.4&&lon>=-180)return'ak';if(META&&inR('co',lat,lon))return'co';return null}
+function val(r,k,lat,lon,rad=2){
+  const g=GR[r];if(!g||!g[k])return null;const m=g.m;const i=Math.round((lon-m.lon0)/m.res),j=Math.round((m.lat0-lat)/m.res);
+  const get=(i,j)=>(i>=0&&i<m.nx&&j>=0&&j<m.ny)?g[k][j*m.nx+i]:255;
+  if(r!=='hi'){const q=landCell(g,i,j,rad);return q<0||g[k][q]===255?null:g[k][q]}
+  let v=get(i,j);if(v!==255)return v;
+  for(let d=1;d<=rad;d++)for(let dj=-d;dj<=d;dj++)for(let di=-d;di<=d;di++){v=get(i+di,j+dj);if(v!==255)return v}
+  return null}
+function landCell(g,i,j,rad){const m=g.m;let q=-1,bd=99;for(let dj=-rad;dj<=rad;dj++)for(let di=-rad;di<=rad;di++){const x=i+di,y=j+dj;if(x<0||y<0||x>=m.nx||y>=m.ny)continue;const n=y*m.nx+x;if(g.pw[n]===255)continue;const d=di*di*.6+dj*dj;if(d<bd){bd=d;q=n}}return q}
+let model='nbm';
+function lut(scale,div){const L=new Uint8Array(256*3);const st=scale.map(([t,h])=>[t*div,hex(h)]);
+  for(let r=0;r<256;r++){let c;if(r<=st[0][0]){const f=st[0][0]>0?r/st[0][0]:1;c=LAND.map((v,i)=>v+(st[0][1][i]-v)*Math.min(1,Math.max(0,f*1.4-.4)))}
+    else{c=st[st.length-1][1];for(let i=0;i<st.length-1;i++){if(r<=st[i+1][0]){const f=(r-st[i][0])/(st[i+1][0]-st[i][0]);c=st[i][1].map((v,k)=>v+(st[i+1][1][k]-v)*f);break}}}
+    L[r*3]=c[0];L[r*3+1]=c[1];L[r*3+2]=c[2]}return L}
+function spec(r,k){
+  if(k==='hist')return{arr:null};
+  if(r==='hi'){if(k==='fl')return{arr:'fl',scale:FCOL,div:1};if(k==='ne')return{arr:'snt',scale:FCOL,div:1};if(k==='cd')return{arr:'snd',scale:FCOL,div:1};return{arr:null}}
+  const md=(model==='agree'&&k!=='fl')?'nbm':model;
+  if(r==='ak'&&k==='fl'&&md!=='nbm')return{arr:'fl',scale:FCOL,div:1,u:'%',t:'Chance of seeing snow fall'};
+  if(md==='agree')return{arr:'ag',scale:ACOL,div:1,u:' of 3',t:'How many models show snow falling (blend, HRRR, RRFS)'};
+  if(md==='hrrr'){if(k==='pw')return{arr:'hx',scale:DCOL,div:2,u:' in',t:'HRRR: snow on the ground at 7 AM local time, Christmas'};if(k==='fl')return{arr:'hh',scale:HCOL,div:1,u:' hr',t:'HRRR: hours of falling snow, Christmas Eve to Christmas night'};if(k==='ne')return{arr:'he',scale:NCOL,div:20,u:' in',t:'HRRR: new snow by 7 AM ET Christmas'};if(k==='cd')return{arr:'hd',scale:NCOL,div:20,u:' in',t:'HRRR: new snow on Christmas Day'}}
+  if(md==='rrfs'){if(k==='pw')return{arr:'rx',scale:DCOL,div:2,u:' in',t:'RRFS: snow on the ground at 7 AM local time, Christmas'};if(k==='fl')return{arr:'rh',scale:HCOL,div:1,u:' hr',t:'RRFS: hours of falling snow, Christmas Eve to Christmas night'};if(k==='ne')return{arr:'re',scale:NCOL,div:20,u:' in',t:'RRFS: new snow by 7 AM ET Christmas'};if(k==='cd')return{arr:'rdd',scale:NCOL,div:20,u:' in',t:'RRFS: new snow on Christmas Day'}}
+  return{pw:{arr:'pw',scale:PCOL,div:1,u:'%',t:'Chance of 1 inch+ on the ground at 7 AM local time, Christmas'},fl:{arr:'fl',scale:FCOL,div:1,u:'%',t:'Chance of seeing snow fall, Christmas Eve or Day'},now:{arr:'now',scale:DCOL,div:2,u:' in',t:'Snow on the ground now (HRRR)'},ne:{arr:'ne',scale:NCOL,div:5,u:' in',t:'New snow by 7 AM ET Christmas'},cd:{arr:'cd',scale:NCOL,div:5,u:' in',t:'New snow on Christmas Day'}}[k]}
+function drawRegion(r,k){
+  const g=GR[r];const m=g.m;const S=r==='hi'?1:(r==='co'?2:2);const W=m.nx*S;
+  const latN=m.lat0+m.res/2,latS=m.lat0-m.res*(m.ny-0.5),lonW=m.lon0-m.res/2,lonE=m.lon0+m.res*(m.nx-0.5);
+  const merc=l=>Math.log(Math.tan(Math.PI/4+l*Math.PI/360));const yN=merc(latN),yS=merc(latS);
+  const H=Math.round(S*m.ny*(yN-yS)/((latN-latS)*Math.PI/180));
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');const im=cx.createImageData(W,H);const d=im.data;
+  const mask=r==='hi'?g.el:g.pw;const sp=spec(r,k);const A=sp.arr?g[sp.arr]:null;const T=sp.arr?lut(sp.scale,sp.div):null;
+  const nx=m.nx,ny=m.ny,alpha=k==='hist'?170:240;
+  const xs=new Float32Array(W);for(let x=0;x<W;x++)xs[x]=Math.min(nx-1.001,Math.max(0,(x+0.5)/S-0.5));
+  for(let y=0;y<H;y++){
+    const yy=yN-(y+0.5)*(yN-yS)/H;const lat=(2*Math.atan(Math.exp(yy))-Math.PI/2)*180/Math.PI;
+    const fy=Math.min(ny-1.001,Math.max(0,(m.lat0-lat)/m.res));const j=Math.floor(fy),b=fy-j;
+    for(let x=0;x<W;x++){
+      const fx=xs[x],i=Math.floor(fx),a=fx-i;const q=j*nx+i;
+      const qn=(b<0.5?j:j+1)*nx+(a<0.5?i:i+1);const mv=mask[qn];
+      if(r==='hi'?!(mv!==255&&mv>0):mv===255)continue;
+      const o=(y*W+x)*4;let c0=LAND[0],c1=LAND[1],c2=LAND[2];
+      if(A){const v00=A[q],v10=A[q+1],v01=A[q+nx],v11=A[q+nx+1];let v;
+        if(v00!==255&&v10!==255&&v01!==255&&v11!==255)v=v00*(1-a)*(1-b)+v10*a*(1-b)+v01*(1-a)*b+v11*a*b;else v=A[qn];
+        if(v!==255){const t=Math.min(255,Math.round(v))*3;c0=T[t];c1=T[t+1];c2=T[t+2]}}
+      d[o]=c0;d[o+1]=c1;d[o+2]=c2;d[o+3]=alpha}}
+  cx.putImageData(im,0,0);
+  return L.svgOverlay(cv,[[latS,lonW],[latN,lonE]],{interactive:false})}
+function fmtT(iso,opt){return new Date(iso).toLocaleString('en-US',Object.assign({timeZone:'America/New_York',hour:'numeric',minute:'2-digit',month:'short',day:'numeric'},opt||{}))+' ET'}
+function fresh(k){const R=META.runs;const fr=key=>{const a=R[key+'_all'];return a&&a.length>1?'runs of '+a.map(x=>fmtT(x)).join(', ')+' (newest run for each hour)':'run of '+fmtT(R[key])};
+  if(model==='agree'&&k==='fl')return'Blend run of '+fmtT(R.nbm)+' (30%+ chance), HRRR '+fr('hrrr_hrly')+', RRFS '+fr('rrfs')+' (any falling snow). Lower 48.';
+  if(model==='hrrr'&&k!=='hist'&&k!=='now')return'HRRR '+fr('hrrr_hrly')+'. Lower 48'+(k==='pw'?', Alaska from HRRR-Alaska.':'.');
+  if(model==='rrfs'&&k!=='hist'&&k!=='now')return'RRFS '+fr('rrfs')+'. NOAA\'s newest model, operational since this fall. Lower 48.';
+  return{pw:'National Blend of Models, run of '+fmtT(R.nbm)+'.',fl:'National Blend of Models, run of '+fmtT(R.nbm)+'. From the run time to 7 AM ET Dec 26.',now:'HRRR, '+fmtT(R.hrrr_now)+'.',ne:'National Blend of Models, run of '+fmtT(R.nbm)+'.',cd:'National Blend of Models, run of '+fmtT(R.nbm)+'.',hist:'NOAA 1991–2020 Climate Normals. Dots are weather stations.'}[k]}
+function legend(){
+  const sp=layer==='hist'?{scale:PCOL,u:'%',t:'Christmases with 1 inch+ on the ground, 1991–2020'}:spec('co',layer);
+  const st=sp.scale;const grad='linear-gradient(90deg,rgb('+LAND.join(',')+') 0%,'+st.map(([t,h],i)=>h+' '+Math.round((i+1)*100/st.length)+'%').join(',')+')';
+  $('legend').innerHTML='<span class="lt">'+esc(sp.t)+'</span><span class="gb" style="background:'+grad+'"></span><span class="ticks"><span>0</span>'+st.map(([t])=>'<span>'+t+(sp.u||'')+'</span>').join('')+'</span><span class="src">'+esc(fresh(layer))+'</span>';
+  document.querySelectorAll('#model button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.m===model));b.disabled=((layer==='hist'||layer==='now')&&b.dataset.m!=='nbm')||(b.dataset.m==='agree'&&layer!=='fl')})}
+function setLayer(k){
+  const prev=layer;layer=k;if(k==='hist'||k==='now')model='nbm';else if(k==='fl'&&prev!=='fl'&&model==='nbm')model='agree';else if(k!=='fl'&&model==='agree')model='nbm';
+  document.querySelectorAll('#seg .chip:not(.santa-chip):not(.radar-chip)').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+  ovl.forEach(o=>map.removeLayer(o));ovl=['co','ak','hi'].filter(r=>GR[r]).map(r=>drawRegion(r,k).addTo(map));
+  if(stLayer){if(k==='hist')stLayer.addTo(map);else map.removeLayer(stLayer)}
+  legend()}
+function verdict(p){return p>=80?'Sleigh-ready snow!':p>=50?'Good chance of white':p>=20?'Maybe, fingers crossed':p>=5?'A long shot':'Likely a green Christmas'}
+function fverdict(p){return p>=70?'Flakes very likely':p>=40?'Good chance of flakes':p>=15?'Maybe a few flakes':'Flakes unlikely'}
+const km=(a,b,c,d)=>{const t=Math.PI/180,x=(d-b)*t*Math.cos((a+c)/2*t),y=(c-a)*t;return 6371*Math.hypot(x,y)};
+const inch=(v,div)=>v==null?'no data':(v/div<0.1?'none':v>=250?Math.floor(v/div)+'+ in':(v/div).toFixed(v/div<10?1:0)+' in');
+const bar=(p,c='#16613f')=>'<svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect width="100" height="10" rx="5" fill="#d8e8de"/><rect width="'+Math.max(2,p)+'" height="10" rx="5" fill="'+c+'"/></svg>';
+function agree(pw,hx,rx){
+  const y=[pw>=50,hx!=null&&hx>=2,rx!=null&&rx>=2],n=y.filter(Boolean).length;if(n===0||n===3)return'';
+  const nm=['the blend','HRRR','RRFS'],a=nm.filter((_,i)=>y[i]),b=nm.filter((_,i)=>!y[i]);const j=l=>l.length>1?l.join(' and '):l[0];const cap=t=>t[0].toUpperCase()+t.slice(1);
+  return'<p class="note split"><b>Close call:</b> '+cap(j(a))+(a.length>1?' lean':' leans')+' white at 7 AM, '+j(b)+(b.length>1?' don\'t.':' doesn\'t.')+'</p>'}
+const DIRS=['north','northeast','east','southeast','south','southwest','west','northwest'];
+function closest(r,lat,lon,test){let best=null;for(const p of PL){if(Math.abs(p[2]-lat)>(best?best.d/110:99)||regionAt(p[2],p[3])!==r)continue;const d=km(lat,lon,p[2],p[3]);if(best&&d>=best.d)continue;if(test(p))best={d,p}}
+  if(best){const p=best.p,c=Math.cos((lat+p[2])/2*Math.PI/180);best.mi=Math.round(best.d*.6214);best.dir=DIRS[Math.round(Math.atan2((p[3]-lon)*c,p[2]-lat)/(Math.PI/4)+8)%8]}return best}
+function nearest(r,lat,lon,pw,ag){
+  if(!PL.length)return'';let h='';const row=(ic,t,b,x)=>'<button type="button" class="near" data-lat="'+b.p[2]+'" data-lon="'+b.p[3]+'" data-n="'+esc(b.p[0]+', '+b.p[1])+'">'+ICON[ic]+'<span><small>'+t+'</small><b>'+esc(b.p[0]+', '+b.p[1])+'</b><small>'+(b.mi<1?'right here':b.mi+' mi '+b.dir)+' · '+x+'</small></span></button>';
+  if(pw!=null&&pw<50){const b=closest(r,lat,lon,p=>(val(r,'pw',p[2],p[3])??0)>=50);if(b)h+=row('tree','Closest likely white Christmas',b,val(r,'pw',b.p[2],b.p[3])+'% chance')}
+  if(ag!=null&&ag<2){const b=closest(r,lat,lon,p=>(val(r,'ag',p[2],p[3])??0)>=2);if(b)h+=row('fall','Closest likely flakes',b,val(r,'ag',b.p[2],b.p[3])+' of 3 models')}
+  return h?'<div class="nears">'+h+'</div>':''}
+function nameFor(lat,lon){let b=null,bd=25,bs=1e9;for(const p of PL){if(Math.abs(p[2]-lat)>.25||p[0].startsWith('Dover Beaches'))continue;const d=km(lat,lon,p[2],p[3]);const sc=(d+.5)/Math.pow(Math.max(50,p[4]||50),.35);if(d<25&&sc<bs){bs=sc;bd=d;b=p}}return b?(bd<2?'':'Near ')+b[0]+', '+b[1]:'Your spot'}
+function show(lat,lon,label){
+  const r=regionAt(lat,lon);const c=$('card');c.classList.add('on');
+  if(pin)map.removeLayer(pin);pin=L.marker([lat,lon],{icon:L.divIcon({className:'pin',iconSize:[36,36],iconAnchor:[18,18],html:'<svg viewBox="0 0 36 36" width="36" height="36"><circle cx="18" cy="18" r="16" fill="#c8202f" stroke="#fff" stroke-width="3"/><g stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M18 8v20M9.3 13l17.4 10M26.7 13L9.3 23M18 8l-2 2m2-2l2 2M18 28l-2-2m2 2l2-2"/></g></svg>'}),keyboard:false}).addTo(map);
+  const name=label||nameFor(lat,lon);const where=lat.toFixed(3)+', '+lon.toFixed(3);
+  const nws='<a href="https://forecast.weather.gov/MapClick.php?lat='+lat.toFixed(4)+'&lon='+lon.toFixed(4)+'">Official NWS forecast</a><a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+lat.toFixed(5)+','+lon.toFixed(5)+'">Street view</a><a href="https://www.openstreetmap.org/?mlat='+lat.toFixed(5)+'&mlon='+lon.toFixed(5)+'#map=16/'+lat.toFixed(5)+'/'+lon.toFixed(5)+'">Street map</a>';
+  const close='<button class="x" type="button" id="cx" aria-label="Close">×</button>';
+  const hs=ST.length?ST.map(s=>[km(lat,lon,s[3],s[4]),s]).reduce((a,b)=>b[0]<a[0]?b:a):null;
+  const hist=hs&&hs[0]<120?'<div><dt>Past Christmases nearby</dt><dd>White '+hs[1][6]+'% of years<small>'+esc(hs[1][1])+', '+esc(hs[1][2])+', '+Math.round(hs[0])+' km away, '+Math.round(hs[1][5]*3.281).toLocaleString()+' ft. Snow fell on Christmas Day in '+(hs[1][8]??'?')+'% of years, 1991–2020.</small></dd></div>':'';
+  if(!r){c.innerHTML=close+'<h3>Outside our map</h3><p class="where">'+where+'</p><p>This map covers the 50 states. Try a spot inside the US.</p>';bindX();return}
+  const R=META.runs;
+  if(r==='hi'){
+    const el=val(r,'el',lat,lon),st=val(r,'slt',lat,lon),sd=val(r,'sld',lat,lon),pt=val(r,'ppt',lat,lon),pd=val(r,'ppd',lat,lon),fl=val(r,'fl',lat,lon)||0;
+    const ft=x=>x==null?'?':Math.round(x*20*3.281).toLocaleString()+' ft';
+    c.innerHTML=close+'<h3>'+esc(name)+'</h3><p class="where">'+where+(el?' · about '+ft(el)+' up':'')+'</p>'+
+    '<div class="dials"><div class="dial"><span>White Christmas</span><b>?</b><em>Not modeled here</em></div><div class="dial red"><span>Flakes falling</span><b>'+fl+'%</b><em>'+fverdict(fl)+'</em>'+bar(fl,'#c8202f')+'</div></div>'+
+    '<p class="note">Hawaii has no snow-depth forecast, so this compares the spot\'s height with the forecast snow level and the chance of precipitation.</p>'+
+    '<details class="more"><summary>The details</summary><dl class="rows">'+
+    '<div><dt>Christmas Eve night</dt><dd>Snow level near '+ft(st)+', '+(pt??'?')+'% chance of precipitation</dd></div>'+
+    '<div><dt>Christmas Day</dt><dd>Snow level near '+ft(sd)+', '+(pd??'?')+'% chance of precipitation<small>NBM run of '+esc(fmtT(R.nbm))+'</small></dd></div>'+
+    '<div><dt>Snow on the ground</dt><dd>Not measured by these models<small>Mauna Kea and Mauna Loa (near 13,700 ft) and sometimes Haleakalā get snow in winter. NWS Honolulu issues winter alerts for the Big Island summits.</small></dd></div></dl></details>'+
+    '<div class="acts">'+nws+'<button type="button" id="copy">Copy my snow report</button></div>';
+    lastReport=name+': '+fl+'% chance of seeing snowflakes this Christmas. Check your spot on the White Christmas Finder.';bindX();return}
+  const g=k=>val(r,k,lat,lon);
+  const pw=g('pw'),now=g('now'),dx=g('dx'),hx=g('hx'),ne=g('ne'),pn=g('pn'),cd=g('cd'),fe=g('fe'),pc=g('pc'),he=g('he'),hd=g('hd'),fl=g('fl')??0;
+  const co=r==='co'&&GR.co.hhe;const hh=co?g('hh'):null,rh=co?g('rh'):null,h0=co?g('hh0'):null,r0=co?g('rh0'):null,ag=co?g('ag'):null,ht=co?g('ht'):null,rx=co?g('rx'):null,re=co?g('re'):null,rdd=co?g('rdd'):null;
+  const zn=co?(g('tz')??5):5;const tstr=k=>{const t=15+k-(zn-5),h=t%24;return(h%12||12)+' '+(h<12?'AM':'PM')+' '+['ET','CT','MT','PT'][zn-5]+(t<24?' Christmas Eve':t<48?' Christmas':' Dec 26')};
+  const mline=(nm,hrs,k0)=>'<li><b>'+nm+':</b> '+(hrs?'snow falling about '+hrs+(hrs===1?' hour':' hours')+', starting around '+tstr(k0):'no falling snow')+'</li>';
+  const wet=co&&(hh||rh)&&ht!=null&&ht-40>=34;
+  const fdial=co&&ag!=null?'<div class="dial red"><span>Flakes falling</span><b>'+ag+' of 3</b><em>'+(ag===3?'All models show flakes':ag===2?'Most models show flakes':ag===1?'One model shows flakes':'No flakes expected')+'</em>'+bar(ag*33.4,'#c8202f')+'</div>':'<div class="dial red"><span>Flakes falling</span><b>'+fl+'%</b><em>'+fverdict(fl)+'</em>'+bar(fl,'#c8202f')+'</div>';
+  c.innerHTML=close+'<h3>'+esc(name)+'</h3><p class="where">'+where+'</p>'+
+  (pw==null?'<p>No forecast here, this may be open water.</p>':
+  '<div class="dials"><div class="dial"><span>White Christmas</span><b>'+pw+'%</b><em>'+verdict(pw)+'</em>'+bar(pw)+'</div>'+fdial+'</div>'+
+  (co?'<ul class="mlist"><li><b>Blend:</b> '+fl+'% chance of at least a tenth of an inch</li>'+mline('HRRR',hh,h0)+mline('RRFS',rh,r0)+'</ul>'+(wet?'<p class="note wet">Around '+(ht-40)+'°F at 7 AM Christmas (HRRR), so any flakes will likely be wet and melt as they land.</p>':''):'')+
+  (co&&pw!=null?agree(pw,hx,rx):'')+(pw!=null&&pw<80&&cd!=null&&cd/5>=2?'<p class="note split"><b>More on the way:</b> the blend adds about '+inch(cd,5)+' on Christmas Day, after the morning cutoff. Local totals can run much higher, so check the NWS link.</p>':'')+(r==='hi'?'':nearest(r,lat,lon,pw,co?ag:null))+
+  '<p class="note">White Christmas: 1 inch or more on the ground at 7 AM your time on Christmas, from the blend.</p>')+
+  '<details class="more"><summary>The details</summary><dl class="rows">'+
+  '<div><dt>Snow on the ground now</dt><dd>'+inch(now,2)+'<small>HRRR'+(r==='ak'?'-Alaska':'')+', '+esc(fmtT(R.hrrr_now))+'</small></dd></div>'+
+  '<div><dt>On the ground Christmas morning</dt><dd>'+inch(dx,2)+' (blend) · '+inch(hx,2)+' (HRRR)'+(co?' · '+inch(rx,2)+' (RRFS)':'')+'<small>Blend run of '+esc(fmtT(R.nbm))+', HRRR run of '+esc(fmtT(r==='ak'?R.hrrr_ak_run:zn>=7?R.hrrr_day_run:R.hrrr_xmas_run))+(co?', RRFS run of '+esc(fmtT(R.rrfs)):'')+'</small></dd></div>'+
+  '<div><dt>Christmas Eve into Christmas morning</dt><dd>'+inch(ne,5)+' (blend)'+(co?' · '+inch(he,20)+' (HRRR) · '+inch(re,20)+' (RRFS)':'')+'<small>'+(fe??'?')+'% blend chance of flakes, '+(pn??'?')+'% chance of an inch in some 6-hour stretch</small></dd></div>'+
+  '<div><dt>Christmas Day</dt><dd>'+inch(cd,5)+' (blend)'+(co?' · '+inch(hd,20)+' (HRRR) · '+inch(rdd,20)+' (RRFS)':'')+'<small>'+(pc??'?')+'% blend chance of flakes</small></dd></div>'+
+  hist+'</dl></details><div class="acts">'+nws+'<button type="button" id="copy">Copy my snow report</button></div>';
+  lastReport=name+' this Christmas: '+(pw??0)+'% chance of a white Christmas'+(co&&ag!=null?', and '+ag+' of 3 forecast models show snowflakes falling':', and '+fl+'% chance of seeing snowflakes fall')+'. Check your spot on the White Christmas Finder.';
+  bindX()}
+function bindX(){document.querySelectorAll('#card .near').forEach(b=>b.onclick=()=>{go(+b.dataset.lat,+b.dataset.lon,b.dataset.n);$('card').scrollTop=0});$('cx').onclick=()=>$('card').classList.remove('on');const cp=$('copy');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(lastReport);cp.textContent='Copied!'}catch(e){cp.textContent='Copy not allowed here'}}}
+function match(text){
+  const t=text.trim().toLowerCase();if(t.length<2||/^\d/.test(t))return[];const [nm,stq]=t.split(',').map(s=>s.trim());const out=[];
+  for(const p of PL){if(p[0].toLowerCase().startsWith(nm)&&(!stq||p[1].toLowerCase()===stq)){out.push(p);if(out.length>40)break}}
+  out.sort((a,b)=>(b[4]||0)-(a[4]||0)||(a[0].toLowerCase()===nm?-1:0)-(b[0].toLowerCase()===nm?-1:0)||a[0].length-b[0].length);return out.slice(0,8)}
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function go(lat,lon,label){map.flyTo([lat,lon],Math.max(map.getZoom(),6.5),{animate:!calm,duration:0.8});show(lat,lon,label);$('sugg').style.display='none'}
+let ZIP=null;
+async function search(text){const z=text.trim().match(/^(\d{5})(?:-\d{4})?$/);if(z){if(!ZIP)ZIP=await (await fetch('data/zips.json')).json();const c=ZIP[z[1]];if(c)go(c[0],c[1],'ZIP '+z[1]+(PL.length?', '+nameFor(c[0],c[1]).replace('Near ','near '):''));else{$('card').classList.add('on');$('card').innerHTML='<button class="x" type="button" id="cx" aria-label="Close">×</button><h3>Zip code not found</h3><p class="where">Try your town name instead.</p>';bindX()}return}search2(text)}
+function search2(text){const m=text.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);if(m){let a=+m[1],b=+m[2];if(Math.abs(a)>90)[a,b]=[b,a];go(a,b,'');return}const r=match(text)[0];if(r){go(r[2],r[3],r[0]+', '+r[1]);return}if(!text.trim())return;$('sugg').style.display='none';const c=$('card');c.classList.add('on');c.innerHTML='<button class="x" type="button" id="cx" aria-label="Close">×</button><h3>'+(PL.length?'No match for that name':'Still loading town names')+'</h3><p class="where">'+(PL.length?'Try a nearby town, a zip code, or tap the map.':'Give it a few seconds and try again.')+'</p>';bindX()}
+function snowInit(){
+  const cv=$('flakes'),cx=cv.getContext('2d');let raf=0,on=!calm,flk=[];
+  const size=()=>{cv.width=cv.clientWidth*devicePixelRatio;cv.height=cv.clientHeight*devicePixelRatio;const n=Math.round(Math.min(150,cv.clientWidth/8));flk=Array.from({length:n},()=>({x:Math.random(),y:Math.random(),r:1+Math.random()*2.6,s:.0006+Math.random()*.0014,w:Math.random()*6.28}))};
+  const ro=new ResizeObserver(size);ro.observe(cv);size();
+  const tick=()=>{const W=cv.width,H=cv.height,dp=devicePixelRatio;cx.clearRect(0,0,W,H);cx.fillStyle='rgba(255,255,255,.85)';
+    for(const p of flk){p.y+=p.s;p.w+=.01;if(p.y>1.02){p.y=-.02;p.x=Math.random()}cx.beginPath();cx.arc((p.x+Math.sin(p.w)*.01)*W,p.y*H,p.r*dp,0,6.29);cx.fill()}
+    raf=requestAnimationFrame(tick)};
+  const set=v=>{on=v;$('snowbtn').setAttribute('aria-pressed',String(on));cancelAnimationFrame(raf);cx.clearRect(0,0,cv.width,cv.height);if(on)tick()};
+  $('snowbtn').onclick=()=>set(!on);set(on)}
+
+const CITIES=[["New York City", 40.714, -74.006], ["Los Angeles", 34.052, -118.244], ["Chicago", 41.85, -87.65], ["Houston", 29.763, -95.363], ["Phoenix", 33.448, -112.074], ["Philadelphia", 39.952, -75.164], ["San Antonio", 29.424, -98.494], ["San Diego", 32.716, -117.165], ["Dallas", 32.783, -96.807], ["Austin", 30.267, -97.743], ["Jacksonville", 30.332, -81.656], ["San Francisco", 37.775, -122.419], ["Columbus", 39.961, -82.999], ["Indianapolis", 39.768, -86.158], ["Seattle", 47.606, -122.332], ["Denver", 39.739, -104.985], ["Washington", 38.895, -77.036], ["Boston", 42.358, -71.06], ["Nashville", 36.166, -86.784], ["Detroit", 42.331, -83.046], ["Portland", 45.523, -122.676], ["Las Vegas", 36.175, -115.137], ["Memphis", 35.15, -90.049], ["Louisville", 38.254, -85.759], ["Baltimore", 39.29, -76.612], ["Milwaukee", 43.039, -87.906], ["Albuquerque", 35.084, -106.651], ["Kansas City", 39.1, -94.579], ["Atlanta", 33.749, -84.388], ["Omaha", 41.256, -95.94], ["Raleigh", 35.772, -78.639], ["Miami", 25.774, -80.194], ["Minneapolis", 44.98, -93.264], ["Tulsa", 36.154, -95.993], ["New Orleans", 29.955, -90.075], ["Cleveland", 41.499, -81.695], ["Pittsburgh", 40.441, -79.996], ["St. Louis", 38.627, -90.198], ["Cincinnati", 39.127, -84.514], ["Salt Lake City", 40.761, -111.891], ["Boise", 43.614, -116.203], ["Buffalo", 42.886, -78.878], ["Albany", 42.653, -73.756], ["Burlington", 44.476, -73.212], ["Portland", 43.657, -70.259], ["Billings", 45.783, -108.501], ["Fargo", 46.877, -96.79], ["Sioux Falls", 43.544, -96.728], ["Des Moines", 41.601, -93.609], ["Duluth", 46.783, -92.107], ["Marquette", 46.544, -87.395], ["Charleston", 38.35, -81.633], ["Scranton", 41.409, -75.665], ["Anchorage", 61.218, -149.9], ["Fairbanks", 64.838, -147.716], ["Juneau", 58.302, -134.42], ["Honolulu", 21.307, -157.858], ["Hilo", 19.73, -155.091], ["Spokane", 47.66, -117.429], ["Reno", 39.53, -119.814], ["Cheyenne", 41.14, -104.82], ["Little Rock", 34.746, -92.29], ["Birmingham", 33.521, -86.802], ["Charlotte", 35.227, -80.843], ["Tampa", 27.948, -82.458], ["Oklahoma City", 35.468, -97.516], ["El Paso", 31.759, -106.487], ["Sacramento", 38.582, -121.494], ["Hartford", 41.764, -72.685], ["Providence", 41.824, -71.413], ["Toms River", 39.954, -74.198], ["Seaside Heights", 39.944, -74.073]];
+let cityLayer,shoreLayer,countyLayer,countyLoading=false;
+function mapDetail(){
+  const z=map.getZoom();
+  if(cityLayer){if(z>=5)cityLayer.addTo(map);else map.removeLayer(cityLayer)}
+  if(!shoreLayer)shoreLayer=L.layerGroup(CITIES.slice(-2).map(c=>L.marker([c[1],c[2]],{icon:L.divIcon({className:'clbl',html:esc(c[0]),iconSize:null,iconAnchor:[-6,8]}),interactive:false,keyboard:false})));
+  if(z>=8.5)shoreLayer.addTo(map);else map.removeLayer(shoreLayer);
+  if(z>=6&&!countyLayer&&!countyLoading){countyLoading=true;fetch('data/counties.json').then(r=>r.json()).then(cl=>{const ren=LINES;countyLayer=L.layerGroup(cl.map(l=>L.polyline(l.map(p=>[p[1],p[0]]),{renderer:ren,color:'#bfe0cc',weight:.5,opacity:.4,interactive:false})));mapDetail()})}
+  if(countyLayer){if(z>=6)countyLayer.addTo(map);else map.removeLayer(countyLayer)}}
+/* Santa and the jet stream */
+const SANTA_SVG='<svg viewBox="0 0 64 40" width="64" height="40"><path d="M6 30h44c6 0 10-4 10-9" fill="none" stroke="#f6c453" stroke-width="3" stroke-linecap="round"/><path d="M10 12h34l-4 16H14z" fill="#c8202f" stroke="#fff" stroke-width="2"/><circle cx="24" cy="8" r="6" fill="#ffe0c8"/><path d="M18 6c2-6 10-6 12 0z" fill="#c8202f"/><circle cx="30" cy="2" r="2" fill="#fff"/><path d="M19 10c1 6 9 6 10 0z" fill="#fff"/><rect x="33" y="4" width="10" height="9" rx="2" fill="#16613f" stroke="#f6c453" stroke-width="1.5"/></svg>';
+/* Each stop has a real time (UTC), always between 10 PM and 3 AM on that town's own clock. */
+const E='America/New_York',C='America/Chicago',M='America/Denver',P='America/Los_Angeles',K='America/Anchorage',H='Pacific/Honolulu';
+const ROUTE=[['Portland','ME',43.66,-70.26,E,'03:00'],['Boston','MA',42.36,-71.06,E,'03:18'],['New York City','NY',40.71,-74.01,E,'03:40'],['Seaside Heights','NJ',39.94,-74.07,E,'03:55'],['Philadelphia','PA',39.95,-75.17,E,'04:10'],['Washington','DC',38.9,-77.04,E,'04:30'],['Atlanta','GA',33.75,-84.39,E,'05:00'],['Pittsburgh','PA',40.44,-80.0,E,'05:25'],['Buffalo','NY',42.89,-78.88,E,'05:42'],['Detroit','MI',42.33,-83.05,E,'06:00'],['Chicago','IL',41.88,-87.63,C,'06:20'],['Minneapolis','MN',44.98,-93.27,C,'06:42'],['Kansas City','MO',39.1,-94.58,C,'07:02'],['Dallas','TX',32.78,-96.8,C,'07:22'],['Denver','CO',39.74,-104.99,M,'07:45'],['Salt Lake City','UT',40.76,-111.89,M,'08:05'],['Phoenix','AZ',33.45,-112.07,'America/Phoenix','08:28'],['Las Vegas','NV',36.17,-115.14,P,'08:45'],['Los Angeles','CA',34.05,-118.24,P,'09:03'],['San Francisco','CA',37.77,-122.42,P,'09:23'],['Seattle','WA',47.61,-122.33,P,'09:50'],['Anchorage','AK',61.22,-149.9,K,'10:35'],['Fairbanks','AK',64.84,-147.72,K,'10:55'],['Honolulu','HI',21.31,-157.86,H,'12:00']].map(r=>[...r.slice(0,5),Date.parse('2026-12-25T'+r[5]+':00Z')]);
+const T0=ROUTE[0][5],T1=ROUTE[ROUTE.length-1][5],RIDE=75000;
+const sant={on:false,jet:null,marker:null,pos:null,raf:0,parts:[],last:0,tail:1e9,ride:null,leg:-2,shade:null,shadeT:0,dots:null,far:null};
+const santaNow=()=>sant.ride===null?Date.now():Math.min(T1+60000,T0-300000+(performance.now()-sant.ride)/RIDE*(T1-T0+360000));
+const clock=(t,z)=>new Date(t).toLocaleTimeString('en-US',{timeZone:z,hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+function windAt(lat,lon){const J=sant.jet;if(!J)return[0,0];const fx=(lon-J.lon0)/J.res,fy=(J.lat0-lat)/J.res;if(fx<0||fy<0||fx>=J.nx-1||fy>=J.ny-1)return[0,0];const i=Math.floor(fx),j=Math.floor(fy),a=fx-i,b=fy-j,k=j*J.nx+i;const f=A=>A[k]*(1-a)*(1-b)+A[k+1]*a*(1-b)+A[k+J.nx]*(1-a)*b+A[k+J.nx+1]*a*b;return[f(J.u),f(J.v)]}
+function jetCanvas(){const cv=$('jet');cv.width=cv.clientWidth*devicePixelRatio;cv.height=cv.clientHeight*devicePixelRatio;return cv}
+function seedParts(){const n=innerWidth<600?500:1300;const b=map.getBounds();sant.parts=Array.from({length:n},()=>({lat:b.getSouth()+Math.random()*(b.getNorth()-b.getSouth()),lon:b.getWest()+Math.random()*(b.getEast()-b.getWest()),age:Math.random()*80}))}
+/* Height of the sun in degrees, good to about half a degree */
+function sunAlt(t){const r=Math.PI/180,d=(t-Date.UTC(2000,0,1,12))/864e5,g=(357.529+.98560028*d)*r,q=280.459+.98564736*d,l=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*r,e=23.436*r;
+  const dec=Math.asin(Math.sin(e)*Math.sin(l)),ra=Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l)),st=(280.46062+360.98564737*d)*r;
+  return(lat,lon)=>Math.asin(Math.sin(lat*r)*Math.sin(dec)+Math.cos(lat*r)*Math.cos(dec)*Math.cos(st+lon*r-ra))/r}
+function nightShade(t){
+  const N=84,S=-10,W0=-230,E0=20,w=250,h=230,my=l=>Math.log(Math.tan(Math.PI/4+l*Math.PI/360));
+  if(!sant.shade){const cv=document.createElement('canvas');cv.width=w;cv.height=h;sant.shade=L.svgOverlay(cv,[[S,W0],[N,E0]],{pane:'night',interactive:false});sant.shade._cv=cv}
+  const cx=sant.shade._cv.getContext('2d'),im=cx.createImageData(w,h),d=im.data,alt=sunAlt(t),yN=my(N),yS=my(S);
+  for(let y=0;y<h;y++){const lat=(2*Math.atan(Math.exp(yN-(y+.5)*(yN-yS)/h))-Math.PI/2)*180/Math.PI;for(let x=0;x<w;x++){const a=alt(lat,W0+(x+.5)*(E0-W0)/w),o=(y*w+x)*4;d[o]=8;d[o+1]=14;d[o+2]=58;d[o+3]=Math.round(150*Math.min(1,Math.max(0,(1-a)/13)))}}
+  cx.putImageData(im,0,0);if(!map.hasLayer(sant.shade))sant.shade.addTo(map);sant.shadeT=t}
+function santaAt(t){if(t<T0||t>=T1)return null;let i=0;while(t>=ROUTE[i+1][5])i++;const a=ROUTE[i],b=ROUTE[i+1],f=(t-a[5])/(b[5]-a[5]),s=f*f*(3-2*f),bow=Math.sin(Math.PI*s)*Math.min(2,Math.hypot(b[2]-a[2],b[3]-a[3])*.08);return{i,lat:a[2]+(b[2]-a[2])*s+bow,lon:a[3]+(b[3]-a[3])*s}}
+function santaView(far){if(sant.far===far)return;sant.far=far;const bt=$('btm').offsetHeight+16+(innerWidth<=820?$('santabox').offsetHeight+8:0),h=$('hdr').getBoundingClientRect().bottom-$('map').getBoundingClientRect().top+8;if(far)map.fitBounds([[18,-162],[66,-112]],{paddingTopLeft:[8,h],paddingBottomRight:[8,bt],animate:false});else fitUS()}
+function santaInfo(t,p){
+  const pre=sant.ride!==null;let h;
+  const list=i=>'<ul class="stops">'+ROUTE.slice(i,i+3).map(s=>'<li><span>'+esc(s[0])+', '+s[1]+'</span><b>'+clock(s[5],s[4])+'</b></li>').join('')+'</ul>';
+  if(p){const a=ROUTE[p.i],b=ROUTE[p.i+1],[u,v]=windAt(p.lat,p.lon),dx=(b[3]-a[3])*Math.cos(p.lat*Math.PI/180),dy=b[2]-a[2],d=Math.hypot(dx,dy)||1,w=Math.round((u*dx/d+v*dy/d)*2.237);
+    h='<h3>'+(pre?'Preview of the ride':'Santa is flying right now')+'</h3><div class="big">Next: '+esc(b[0])+', '+b[1]+'</div><p>'+clock(t,b[4])+' there. '+(Math.abs(w)<8?'Little wind along his path':w>0?w+' mph tailwind':-w+' mph headwind')+'. Stop '+(p.i+2)+' of '+ROUTE.length+'.</p>'+list(p.i+1)}
+  else if(t<T0){const m=Math.ceil((T0-t)/6e4),hr=Math.floor(m/60);h='<h3>Santa isn\'t here yet</h3><div class="big">'+(hr?hr+' hr ':'')+m%60+' min to go</div><p>He waits until it\'s dark and kids are asleep. First US stops:</p>'+list(0)}
+  else h='<h3>'+(pre?'End of the preview':'Santa\'s all done')+'</h3><div class="big">Every US stop visited</div><p>Honolulu was the last one, at '+clock(T1,H)+'. '+(pre?'On Christmas Eve he does it for real, starting at 10 PM ET.':'He\'s home at the North Pole. Merry Christmas!')+'</p>';
+  h+='<p class="hint">Just for fun: a make-believe Santa. The blue shading is where it\'s really night, and the streaks are the real jet stream about 34,000 ft up, from NOAA\'s GFS forecast for 1 AM ET Christmas.</p>';
+  const key=h;if(sant.key!==key){sant.key=key;$('santatxt').innerHTML=h}
+  const bt=pre?(t>=T1?'Watch again':'Back to live'):'Preview the ride';if($('ridebtn').textContent!==bt)$('ridebtn').textContent=bt}
+function santaDraw(t){
+  const p=santaAt(t);if(Math.abs(t-sant.shadeT)>(sant.ride===null?6e4:3e5))nightShade(t);
+  if(p){sant.pos=[p.lat,p.lon];sant.marker.setLatLng(sant.pos);if(!map.hasLayer(sant.marker))sant.marker.addTo(map)}else if(map.hasLayer(sant.marker))map.removeLayer(sant.marker);
+  const leg=p?p.i:t<T0?-1:ROUTE.length-1;
+  if(leg!==sant.leg){sant.leg=leg;sant.dots.forEach((c,i)=>c.setStyle(i<=leg?{fillColor:'#f6c453',color:'#fff',radius:5}:{fillColor:'#9fc4f0',color:'#0b2a1c',radius:4}));santaInfo(t,p);santaView(!!p&&p.i>=20)}else santaInfo(t,p)}
+function santaStep(ts){
+  if(!sant.on)return;const dt=Math.min(50,ts-(sant.last||ts));sant.last=ts;
+  if(!calm){const cv=$('jet'),cx=cv.getContext('2d'),dp=devicePixelRatio;
+    cx.globalCompositeOperation='destination-in';cx.fillStyle='rgba(0,0,0,.9)';cx.fillRect(0,0,cv.width,cv.height);cx.globalCompositeOperation='source-over';
+    const b=map.getBounds(),k=0.00012*dt;cx.lineWidth=1.3*dp;
+    for(const p of sant.parts){const [u,v]=windAt(p.lat,p.lon);const s=Math.hypot(u,v);const p0=map.latLngToContainerPoint([p.lat,p.lon]);
+      p.lon+=u*k/Math.max(.2,Math.cos(p.lat*Math.PI/180));p.lat+=v*k;p.age++;
+      if(s<3||p.age>90||!b.contains([p.lat,p.lon])){p.lat=b.getSouth()+Math.random()*(b.getNorth()-b.getSouth());p.lon=b.getWest()+Math.random()*(b.getEast()-b.getWest());p.age=0;continue}
+      const p1=map.latLngToContainerPoint([p.lat,p.lon]);
+      cx.strokeStyle=s>60?'rgba(246,196,83,.95)':s>40?'rgba(255,255,255,.85)':'rgba(255,255,255,.4)';
+      cx.beginPath();cx.moveTo(p0.x*dp,p0.y*dp);cx.lineTo(p1.x*dp,p1.y*dp);cx.stroke()}}
+  sant.tail+=dt;if(sant.tail>(calm?1000:sant.ride===null?250:33)){sant.tail=0;santaDraw(santaNow())}
+  sant.raf=requestAnimationFrame(santaStep)}
+function rideToggle(){sant.ride=sant.ride===null||santaNow()>=T1?performance.now():null;sant.leg=-2;sant.shadeT=0;sant.tail=1e9;sant.key=''}
+async function santaToggle(){
+  sant.on=!sant.on;const btn=document.querySelector('.santa-chip');btn.setAttribute('aria-pressed',String(sant.on));
+  document.querySelector('.stage').classList.toggle('santa-on',sant.on);
+  if(!sant.on){cancelAnimationFrame(sant.raf);$('santabox').classList.remove('on');for(const l of [sant.marker,sant.shade,sant.dotLayer])if(l)map.removeLayer(l);const cv=$('jet');cv.getContext('2d').clearRect(0,0,cv.width,cv.height);fitUS();return}
+  if(!sant.jet)sant.jet=await (await fetch('data/jet.json')).json();if(!sant.on)return;
+  $('card').classList.remove('on');sant.ride=null;sant.leg=-2;sant.shadeT=0;sant.tail=1e9;sant.key='';sant.far=null;
+  if(!sant.marker){sant.marker=L.marker([44,-69],{icon:L.divIcon({className:'santa',iconSize:[64,40],iconAnchor:[32,20],html:SANTA_SVG}),interactive:false,keyboard:false});
+    sant.dots=ROUTE.map(r=>L.circleMarker([r[2],r[3]],{renderer:LINES,pane:'lines',radius:4,weight:1.5,fillOpacity:1,interactive:false}));sant.dotLayer=L.layerGroup(sant.dots)}
+  sant.dotLayer.addTo(map);
+  $('santabox').innerHTML='<div id="santatxt"></div><button type="button" id="ridebtn"></button>';$('ridebtn').onclick=rideToggle;
+  $('santabox').classList.add('on');santaDraw(santaNow());jetCanvas();seedParts();
+  sant.last=0;sant.raf=requestAnimationFrame(santaStep)}
+async function start(){
+  map=L.map('map',{zoomSnap:0.25,zoomDelta:0.5,minZoom:2,maxZoom:13,attributionControl:false,zoomControl:false}).setView([39,-97],4);
+  map.createPane('lines').style.cssText='z-index:410;pointer-events:none';map.createPane('night').style.cssText='z-index:405;pointer-events:none';map.createPane('dots').style.zIndex=420;LINES=L.canvas({padding:.2,pane:'lines'});
+  L.control.zoom({position:'topleft'}).addTo(map);
+  const pad=()=>{const h=$('hdr').getBoundingClientRect().bottom-$('map').getBoundingClientRect().top+8,bt=$('btm').offsetHeight+16;document.querySelector('.stage').style.setProperty('--hdr',h+'px');document.querySelector('.stage').style.setProperty('--btm',bt+'px');return[h,bt]};
+  window.fitUS=()=>{const [h,bt]=pad();map.fitBounds([[24.4,-124.8],[49.4,-66.9]],{paddingTopLeft:[8,h],paddingBottomRight:[8,bt+(sant.on&&innerWidth<=820?$('santabox').offsetHeight+8:0)],animate:false})};
+  new ResizeObserver(()=>pad()).observe($('btm'));
+  $('seg').innerHTML=LAYERS.map(l=>'<button type="button" class="chip" data-k="'+l.id+'" aria-pressed="'+(l.id===layer)+'">'+ICON[l.ic]+esc(l.name)+'</button>').join('');
+  $('seg').insertAdjacentHTML('afterbegin','<button type="button" class="chip santa-chip" aria-pressed="false">'+ICON.gift+'Santa tracker</button>');
+  $('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('santa-chip')){santaToggle();return}if(GR.co)setLayer(b.dataset.k)});
+  cityLayer=L.layerGroup(CITIES.slice(0,-2).map(c=>L.marker([c[1],c[2]],{icon:L.divIcon({className:'clbl',html:esc(c[0]),iconSize:null,iconAnchor:[-6,8]}),interactive:false,keyboard:false})));
+  map.on('zoomend',mapDetail);map.on('moveend zoomend',()=>{if(sant.on){jetCanvas();seedParts()}});
+  new ResizeObserver(()=>{if(sant.on){jetCanvas();seedParts()}}).observe($('jet'));
+  $('try').innerHTML='<span class="chip try lbl">Try:</span>'+TRY.map((t,i)=>'<button type="button" class="chip try" data-i="'+i+'">'+ICON.flake+esc(t[0])+'</button>').join('')+'<a class="chip sci" href="#learn">The science</a>';
+  $('model').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!GR.co)return;model=b.dataset.m;setLayer(layer)});
+  requestAnimationFrame(()=>fitUS());
+  $('try').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!GR.co)return;const t=TRY[+b.dataset.i];go(t[2],t[3],t[0]+', '+t[1])});
+  map.on('click',e=>{if(!GR.co)return;const ln=((e.latlng.lng+180)%360+360)%360-180;show(e.latlng.lat,ln,'')});
+  $('q').addEventListener('input',()=>{const s=match($('q').value);const u=$('sugg');u.innerHTML=s.map((p,i)=>'<li><button type="button" data-i="'+i+'">'+esc(p[0])+', '+esc(p[1])+'</button></li>').join('');u.style.display=s.length?'block':'none';u._s=s});
+  $('sugg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=$('sugg')._s[+b.dataset.i];$('q').value=p[0]+', '+p[1];go(p[2],p[3],p[0]+', '+p[1])});
+  $('find').addEventListener('submit',e=>{e.preventDefault();if(GR.co)search($('q').value)});
+  snowInit();
+  META=await (await fetch('data/grid_meta.json?t='+Date.now(),{cache:'no-store'})).json();
+  $('built').textContent='Data pulled '+fmtT(META.runs.built)+'. Each map layer names its own model run. This page checks for new forecasts every 5 minutes.';
+  {const age=(Date.now()-new Date(META.runs.built))/36e5,over=Date.now()>Date.parse('2026-12-26T12:00Z');$('asof').textContent='Forecasts pulled '+fmtT(META.runs.built)+(over?'. Christmas 2026 has passed, so this is a keepsake.':age>8?'. That is '+Math.round(age)+' hours old, so check weather.gov for the latest.':'');if(age>8)$('asof').className='old'}
+  {const Rn=META.runs,h=x=>new Date(x).toLocaleString('en-US',{timeZone:'America/New_York',hour:'numeric'})+' ET';$('hNow').textContent=h(Rn.hrrr_now);$('hRrfs').textContent=h(Rn.rrfs)}
+  const bd=fetch('data/borders.json').then(r=>r.json());
+  GR.co=await loadBin('co','Loading snow data');
+  bordersLayer=L.layerGroup((await bd).map(l=>L.polyline(l.map(p=>[p[1],p[0]]),{renderer:LINES,color:'#ffffff',weight:1.1,opacity:.75,interactive:false}))).addTo(map);mapDetail();
+  setLayer('pw');$('loadmsg').style.display='none';
+  const co=GR.co,m=co.m;let n=0,w=0,ne=0,nf=0;
+  for(let j=0;j<m.ny;j++){const lat=m.lat0-j*m.res;for(let i=0;i<m.nx;i++){const q=j*m.nx+i,v=co.pw[q];if(v===255)continue;const a=Math.cos(lat*Math.PI/180);n+=a;if(v>=50)w+=a;if(lat>=38.5&&m.lon0+i*m.res>=-80.5){ne+=a;if((co.ag?co.ag[q]>=2:co.fl[q]>=50))nf+=a}}}
+  $('fShare').textContent=Math.round(100*w/n)+'%';$('fFlk').textContent=Math.round(100*nf/ne)+'%';
+  const [ak,hi]=await Promise.all([loadBin('ak'),loadBin('hi')]);GR.ak=ak;GR.hi=hi;setLayer(layer);
+  ST=await (await fetch('data/stations.json')).json();
+  const ren=L.canvas({padding:.3,pane:'dots'});
+  stLayer=L.layerGroup(ST.map(s=>L.circleMarker([s[3],s[4]],{renderer:ren,pane:'dots',radius:4,weight:1,color:'#c8202f',fillOpacity:1,fillColor:'rgb('+(colorFor(PCOL,s[6])||hex('#2a5a40')).join(',')+')'}).bindTooltip(s[1]+', '+s[2]+': white '+s[6]+'% of years')));
+  if(layer==='hist')stLayer.addTo(map);
+  const pick=[['USW00014922','Minneapolis'],['USW00014733','Buffalo'],['USW00023062','Denver'],['USW00094846','Chicago'],['USW00014913','Duluth'],['USW00094728','New York City'],['USW00013874','Atlanta']];
+  $('histbars').innerHTML=pick.map(([id,nm])=>{const s=ST.find(x=>x[0]===id);return s?'<div class="bar"><span>'+nm+'</span><span class="t"><i style="width:'+Math.max(1,s[6])+'%"></i></span><b>'+s[6]+'%</b></div>':''}).join('');
+  PL=await (await fetch('data/places.json')).json();window.__ready=1}
+$('how').innerHTML=[
+ ['White Christmas','The National Blend of Models (NBM) mixes dozens of NOAA and international forecasts into a chance of 1 inch or more on the ground at 7 AM on Christmas morning, using each time zone\'s own 7 AM.'],
+ ['Flakes falling','Three opinions side by side: the blend\'s chance of at least a tenth of an inch, and whether the hour-by-hour HRRR and RRFS models show snow falling at all. "All 3" counts how many agree, so you can see where they disagree instead of an average.'],
+ ['RRFS','NOAA\'s newest model, the Rapid Refresh Forecast System, which NOAA began running operationally this fall. We use its <span id="hRrfs">newest</span> run.'],
+ ['Snow on the ground now','NOAA\'s HRRR model restarts every hour from radar, satellites, weather stations and a snow-cover map. We show its <span id="hNow">latest</span> snow depth.'],
+ ['Past Christmases','NOAA\'s official 1991–2020 Climate Normals: at about 4,600 weather stations, the share of Dec 25 mornings with 1 inch or more of snow on the ground.'],
+ ['Hawaii\'s peaks','No model here forecasts snow depth, so each spot\'s height, from satellite terrain data, is compared with the forecast snow level and the chance of precipitation.'],
+ ['Santa tracker','Our own make-believe Santa flies in real time on Christmas Eve, starting at 10 PM ET, and reaches each town between 10 PM and 3 AM on its own clock. The blue shading is real night, worked out from the sun\'s position. The streaks are real 250-millibar winds, about 34,000 ft up, from NOAA\'s GFS forecast for 1 AM ET Christmas morning.'],
+ ['Grid size','About 5 km across the lower 48, 10 km in Alaska and 1 km in Hawaii. A valley and the ridge beside it can differ, so mountain spots are rough.']
+].map(([a,b])=>'<div><b>'+a+'</b><small>'+b+'</small></div>').join('');
+start().catch(e=>{$('loadmsg').textContent='Something went wrong loading the snow data. Try reloading the page.';$('loadmsg').style.display='block';console.error(e)});
+
+// ---- live updates (GitHub Pages version): radar every 5 minutes, forecasts when new model runs post ----
+const RADAR=[['https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows','conus_bref_qcd'],['https://opengeo.ncep.noaa.gov/geoserver/alaska/alaska_bref_qcd/ows','alaska_bref_qcd'],['https://opengeo.ncep.noaa.gov/geoserver/hawaii/hawaii_bref_qcd/ows','hawaii_bref_qcd']];
+let radarOn=false,radarLayers=null,radarAt=0;
+const radarT=()=>Math.floor(Date.now()/3e5);
+function radarNote(){const n=document.getElementById('radarnote');if(n)n.textContent=radarOn?'Live radar from NOAA, refreshed '+new Date(radarAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'. Updates every 5 minutes.':''}
+function radarToggle(btn){
+  if(!map)return;radarOn=!radarOn;btn.setAttribute('aria-pressed',radarOn);
+  if(radarOn){if(!map.getPane('radar'))map.createPane('radar').style.cssText='z-index:402;pointer-events:none';
+    radarLayers=RADAR.map(([u,ly])=>L.tileLayer.wms(u,{layers:ly,format:'image/png',transparent:true,version:'1.3.0',opacity:.8,pane:'radar',t:radarT()}).addTo(map));radarAt=Date.now()}
+  else if(radarLayers){radarLayers.forEach(l=>map.removeLayer(l));radarLayers=null}
+  radarNote()}
+setInterval(()=>{if(radarOn&&radarLayers){radarLayers.forEach(l=>l.setParams({t:radarT()}));radarAt=Date.now();radarNote()}},3e5);
+(function addRadarChip(){const seg=document.getElementById('seg');if(!seg||!seg.children.length||!map){setTimeout(addRadarChip,500);return}
+  const b=document.createElement('button');b.type='button';b.className='chip radar-chip';b.setAttribute('aria-pressed','false');b.textContent='Live radar';b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();radarToggle(b)});seg.appendChild(b);
+  const n=document.createElement('p');n.id='radarnote';seg.parentNode.insertBefore(n,seg.nextSibling)})();
+let checking=false;
+async function checkNew(){if(checking||!META)return;checking=true;
+  try{const m=await (await fetch('data/grid_meta.json?t='+Date.now(),{cache:'no-store'})).json();
+    if(m.runs&&m.runs.built&&m.runs.built!==META.runs.built){META=m;for(const r of ['co','ak','hi'])if(GR[r])GR[r]=await loadBin(r);setLayer(layer);
+      const b=document.getElementById('built');if(b)b.textContent='Data pulled '+fmtT(META.runs.built)+'. This page checks for new forecasts every 5 minutes.';
+      const a=document.getElementById('asof');if(a){a.textContent='Forecasts pulled '+fmtT(META.runs.built);a.className=''}}}
+  catch(e){console.warn('update check failed',e)}finally{checking=false}}
+setInterval(checkNew,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkNew()});
+
+}
+</script>
+</body>
+</html>
